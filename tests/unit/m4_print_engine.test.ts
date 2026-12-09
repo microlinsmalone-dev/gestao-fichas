@@ -318,6 +318,47 @@ describe('Milestone 4: Sheet Geometry & Structure Specifications', () => {
     expect(configTexto.diasConfig['Segunda-feira'].inicio).toBe('14h00');
     expect(configTexto.diasConfig['Segunda-feira'].fim).toBe('16h00');
   });
+
+  it('suporta JSON de múltiplos dias e horários acima de 50 caracteres (ex.: Terça e Quinta 19h-20h)', () => {
+    const multiDayJson = JSON.stringify({
+      'Terça-feira': { inicio: formatTime('19'), fim: formatTime('20') },
+      'Quinta-feira': { inicio: formatTime('19'), fim: formatTime('20') },
+    });
+
+    // Comprova que 2 dias em JSON já superam o limite antigo de VARCHAR(50)
+    expect(multiDayJson.length).toBeGreaterThan(50);
+
+    const parsedTwoDays = parseStudentSchedule({
+      dia_semana: multiDayJson,
+      horario_inicio: '19h00',
+      horario_fim: '20h00',
+    });
+
+    expect(parsedTwoDays.diasSemana).toEqual(['Terça-feira', 'Quinta-feira']);
+    expect(parsedTwoDays.diasConfig['Terça-feira']).toEqual({ inicio: '19h00', fim: '20h00' });
+    expect(parsedTwoDays.diasConfig['Quinta-feira']).toEqual({ inicio: '19h00', fim: '20h00' });
+
+    // Caso extremo: todos os 7 dias da semana preenchidos
+    const sevenDaysJson = JSON.stringify({
+      'Segunda-feira': { inicio: '08h00', fim: '10h00' },
+      'Terça-feira': { inicio: '19h00', fim: '20h00' },
+      'Quarta-feira': { inicio: '14h00', fim: '16h00' },
+      'Quinta-feira': { inicio: '19h00', fim: '20h00' },
+      'Sexta-feira': { inicio: '10h00', fim: '12h00' },
+      'Sábado': { inicio: '09h00', fim: '11h00' },
+      'Domingo': { inicio: '08h00', fim: '09h00' },
+    });
+
+    const parsedSevenDays = parseStudentSchedule({
+      dia_semana: sevenDaysJson,
+      horario_inicio: '08h00',
+      horario_fim: '10h00',
+    });
+
+    expect(parsedSevenDays.diasSemana).toHaveLength(7);
+    expect(parsedSevenDays.diasConfig['Sábado']).toEqual({ inicio: '09h00', fim: '11h00' });
+    expect(parsedSevenDays.diasConfig['Domingo']).toEqual({ inicio: '08h00', fim: '09h00' });
+  });
 });
 
 

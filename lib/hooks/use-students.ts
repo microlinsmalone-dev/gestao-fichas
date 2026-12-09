@@ -15,6 +15,14 @@ import type {
   StudentCourseItem,
 } from '../../types/database';
 
+function formatStudentPersistenceError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback;
+  if (raw.toLowerCase().includes('value too long for type character varying')) {
+    return 'Os horários de múltiplos dias excederam o limite antigo de 50 caracteres no banco (VARCHAR(50)). Execute a migration 20261209_expand_fichas_dia_semana.sql no SQL Editor do Supabase para liberar múltiplos dias.';
+  }
+  return raw;
+}
+
 export function useStudents() {
   const [students, setStudents] = useState<StudentWithCourses[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -120,8 +128,10 @@ export function useStudents() {
       await fetchStudents();
       return { success: true };
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Falha ao cadastrar aluno';
-      return { success: false, error: msg };
+      return {
+        success: false,
+        error: formatStudentPersistenceError(err, 'Falha ao cadastrar aluno'),
+      };
     } finally {
       setLoading(false);
     }
@@ -179,8 +189,10 @@ export function useStudents() {
       await fetchStudents();
       return { success: true };
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Falha ao atualizar dados do aluno';
-      return { success: false, error: msg };
+      return {
+        success: false,
+        error: formatStudentPersistenceError(err, 'Falha ao atualizar dados do aluno'),
+      };
     } finally {
       setLoading(false);
     }
