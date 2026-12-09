@@ -484,6 +484,15 @@ export function CourseSelector({
                 <input
                   id={`course-slot-${slotIndex}`}
                   type="text"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={isDropdownOpen}
+                  data-lpignore="true"
+                  data-form-type="other"
                   tabIndex={slotIndex + 1}
                   disabled={disabled}
                   value={isDropdownOpen ? currentSearch : slot.nome}
@@ -533,7 +542,7 @@ export function CourseSelector({
                     }
                   }}
                   placeholder={`Módulo ${slotNumber}...`}
-                  title={hasValue ? slot.nome : undefined}
+                  title={hasValue && !isDropdownOpen ? slot.nome : undefined}
                   className={`w-full px-2.5 py-1 text-xs rounded-lg border focus:outline-none transition-colors ${
                     hasValue
                       ? 'bg-transparent border-transparent text-white font-semibold'
