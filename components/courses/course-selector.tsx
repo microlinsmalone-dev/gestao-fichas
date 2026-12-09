@@ -92,7 +92,8 @@ export function CourseSelector({
   const [searchTerms, setSearchTerms] = useState<{ [slotIndex: number]: string }>({});
   const [dropdownCoords, setDropdownCoords] = useState<{
     left: number;
-    width: number;
+    minWidth: number;
+    maxWidth: number;
     top?: number;
     bottom?: number;
     maxHeight: number;
@@ -163,22 +164,28 @@ export function CourseSelector({
     const spaceBelow = viewportHeight - rect.bottom - gap - viewportPadding;
     const spaceAbove = rect.top - gap - viewportPadding;
     const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxAllowedWidth = Math.min(560, viewportWidth - viewportPadding * 2);
     const clampedLeft = Math.max(
       viewportPadding,
       Math.min(rect.left, viewportWidth - rect.width - viewportPadding)
     );
+    const availableRightWidth = viewportWidth - clampedLeft - viewportPadding;
+    const minWidth = Math.min(rect.width, availableRightWidth);
+    const maxWidth = Math.min(maxAllowedWidth, availableRightWidth);
 
     if (openUpward) {
       setDropdownCoords({
         left: clampedLeft,
-        width: rect.width,
+        minWidth,
+        maxWidth,
         bottom: viewportHeight - rect.top + gap,
         maxHeight: Math.min(preferredMaxHeight, Math.max(110, spaceAbove)),
       });
     } else {
       setDropdownCoords({
         left: clampedLeft,
-        width: rect.width,
+        minWidth,
+        maxWidth,
         top: rect.bottom + gap,
         maxHeight: Math.min(preferredMaxHeight, Math.max(110, spaceBelow)),
       });
@@ -526,6 +533,7 @@ export function CourseSelector({
                     }
                   }}
                   placeholder={`Módulo ${slotNumber}...`}
+                  title={hasValue ? slot.nome : undefined}
                   className={`w-full px-2.5 py-1 text-xs rounded-lg border focus:outline-none transition-colors ${
                     hasValue
                       ? 'bg-transparent border-transparent text-white font-semibold'
@@ -649,7 +657,9 @@ export function CourseSelector({
                 style={{
                   position: 'fixed',
                   left: dropdownCoords.left,
-                  width: dropdownCoords.width,
+                  width: 'max-content',
+                  minWidth: dropdownCoords.minWidth,
+                  maxWidth: dropdownCoords.maxWidth,
                   top: dropdownCoords.top,
                   bottom: dropdownCoords.bottom,
                   maxHeight: dropdownCoords.maxHeight,
@@ -666,17 +676,18 @@ export function CourseSelector({
                         key={c.id}
                         type="button"
                         tabIndex={-1}
+                        title={c.nome}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => handleSelectCourseForSlot(activeSlotDropdown, c)}
-                        className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between transition-colors ${
+                        className={`w-full px-3 py-2 text-left text-xs flex items-start justify-between gap-2 transition-colors ${
                           isAlreadySelected
                             ? 'bg-blue-950/30 text-[#38bdf8] hover:bg-blue-900/40'
                             : 'text-slate-200 hover:bg-[#2e2e2e]'
                         }`}
                       >
-                        <span className="truncate">{c.nome}</span>
+                        <span className="whitespace-normal break-words leading-snug">{c.nome}</span>
                         {isAlreadySelected && (
-                          <span className="text-[10px] text-blue-400 font-bold ml-2 shrink-0">
+                          <span className="text-[10px] text-blue-400 font-bold ml-2 shrink-0 mt-0.5">
                             já incluso
                           </span>
                         )}
