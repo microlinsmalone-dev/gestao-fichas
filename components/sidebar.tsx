@@ -72,6 +72,11 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => {
+                if (item.href === '/') {
+                  window.dispatchEvent(new CustomEvent('microlins:fichas-sort-default'));
+                }
+              }}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 ${
                 isActive
                   ? 'bg-[#1f6aa5] text-white shadow-md font-semibold border border-[#2b82c4]'

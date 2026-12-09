@@ -171,7 +171,7 @@ export function SheetFrente({ student, schedule }: SheetFrenteProps) {
             height={cell.height}
             fill="none"
             stroke="#000000"
-            strokeWidth="1.8"
+            strokeWidth="0.8"
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="miter"
             strokeLinecap="square"
@@ -188,7 +188,7 @@ export function SheetFrente({ student, schedule }: SheetFrenteProps) {
             height={wh.height}
             fill="none"
             stroke="#000000"
-            strokeWidth="1.8"
+            strokeWidth="0.8"
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="miter"
             strokeLinecap="square"
@@ -207,7 +207,7 @@ export function SheetFrente({ student, schedule }: SheetFrenteProps) {
                 height={dayBoxes.inicio.height}
                 fill="none"
                 stroke="#000000"
-                strokeWidth="1.8"
+                strokeWidth="0.8"
                 vectorEffect="non-scaling-stroke"
                 strokeLinejoin="miter"
                 strokeLinecap="square"
@@ -219,7 +219,7 @@ export function SheetFrente({ student, schedule }: SheetFrenteProps) {
                 height={dayBoxes.fim.height}
                 fill="none"
                 stroke="#000000"
-                strokeWidth="1.8"
+                strokeWidth="0.8"
                 vectorEffect="non-scaling-stroke"
                 strokeLinejoin="miter"
                 strokeLinecap="square"
@@ -236,7 +236,7 @@ export function SheetFrente({ student, schedule }: SheetFrenteProps) {
           height={TOTAL_H}
           fill="none"
           stroke="#000000"
-          strokeWidth="1.8"
+          strokeWidth="0.8"
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="miter"
           strokeLinecap="square"

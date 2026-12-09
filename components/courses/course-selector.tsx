@@ -8,6 +8,7 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   ArrowUpDown,
@@ -89,7 +90,14 @@ export function CourseSelector({
   // Estados de busca/dropdown ativo em um slot específico
   const [activeSlotDropdown, setActiveSlotDropdown] = useState<number | null>(null);
   const [searchTerms, setSearchTerms] = useState<{ [slotIndex: number]: string }>({});
-  
+  const [dropdownCoords, setDropdownCoords] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+    maxHeight: number;
+  } | null>(null);
+
   // Estados de movimentação / Drag & Drop
   const [draggedSlotIndex, setDraggedSlotIndex] = useState<number | null>(null);
   const [dragOverSlotIndex, setDragOverSlotIndex] = useState<number | null>(null);
@@ -97,6 +105,8 @@ export function CourseSelector({
   const [isReorderModalOpen, setIsReorderModalOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const slotAnchorRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   // Modal UX para a janela de reordenação (ESC + clique fora + scroll lock)
   const { handleBackdropClick: handleReorderBackdropClick } = useModalUx({
@@ -116,16 +126,102 @@ export function CourseSelector({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedSlotToMove]);
 
-  // Fecha dropdowns ao clicar fora
+  // Fecha dropdowns ao clicar fora (considerando o portal em document.body)
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideContainer = containerRef.current?.contains(target) ?? false;
+      const insideDropdown = dropdownRef.current?.contains(target) ?? false;
+      if (!insideContainer && !insideDropdown) {
         setActiveSlotDropdown(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Calcula posição fixa do dropdown via Portal para nunca ser cortado em cima ou embaixo do modal
+  const updateDropdownPosition = useCallback((slotIndex: number | null) => {
+    if (slotIndex === null || typeof window === 'undefined') {
+      setDropdownCoords(null);
+      return;
+    }
+
+    const anchor = slotAnchorRefs.current[slotIndex];
+    if (!anchor) {
+      setDropdownCoords(null);
+      return;
+    }
+
+    const rect = anchor.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+    const viewportPadding = 12;
+    const gap = 6;
+    const preferredMaxHeight = 224; // 14rem (max-h-56)
+
+    const spaceBelow = viewportHeight - rect.bottom - gap - viewportPadding;
+    const spaceAbove = rect.top - gap - viewportPadding;
+    const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const clampedLeft = Math.max(
+      viewportPadding,
+      Math.min(rect.left, viewportWidth - rect.width - viewportPadding)
+    );
+
+    if (openUpward) {
+      setDropdownCoords({
+        left: clampedLeft,
+        width: rect.width,
+        bottom: viewportHeight - rect.top + gap,
+        maxHeight: Math.min(preferredMaxHeight, Math.max(110, spaceAbove)),
+      });
+    } else {
+      setDropdownCoords({
+        left: clampedLeft,
+        width: rect.width,
+        top: rect.bottom + gap,
+        maxHeight: Math.min(preferredMaxHeight, Math.max(110, spaceBelow)),
+      });
+    }
+  }, []);
+
+  // Reposiciona o dropdown ao abrir, rolar o modal ou redimensionar a janela
+  useEffect(() => {
+    if (activeSlotDropdown === null) {
+      setDropdownCoords(null);
+      return;
+    }
+
+    updateDropdownPosition(activeSlotDropdown);
+
+    const handleScroll = (e: Event) => {
+      if (dropdownRef.current && e.target instanceof Node && dropdownRef.current.contains(e.target)) {
+        return;
+      }
+
+      const anchor = slotAnchorRefs.current[activeSlotDropdown];
+      const scrollParent = anchor?.closest('.overflow-y-auto');
+      if (anchor && scrollParent) {
+        const aRect = anchor.getBoundingClientRect();
+        const pRect = scrollParent.getBoundingClientRect();
+        if (aRect.bottom < pRect.top + 8 || aRect.top > pRect.bottom - 8) {
+          setActiveSlotDropdown(null);
+          return;
+        }
+      }
+
+      updateDropdownPosition(activeSlotDropdown);
+    };
+
+    const handleResize = () => updateDropdownPosition(activeSlotDropdown);
+
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [activeSlotDropdown, updateDropdownPosition]);
 
   // IDs já selecionados para destacar ou avisar
   const selectedCourseIds = useMemo(() => {
@@ -372,7 +468,12 @@ export function CourseSelector({
               </div>
 
               {/* Campo de Entrada / Autocomplete do Slot */}
-              <div className="flex-1 relative min-w-0">
+              <div
+                ref={(el) => {
+                  slotAnchorRefs.current[slotIndex] = el;
+                }}
+                className="flex-1 relative min-w-0"
+              >
                 <input
                   id={`course-slot-${slotIndex}`}
                   type="text"
@@ -381,6 +482,7 @@ export function CourseSelector({
                   value={isDropdownOpen ? currentSearch : slot.nome}
                   onFocus={() => {
                     setActiveSlotDropdown(slotIndex);
+                    updateDropdownPosition(slotIndex);
                     setSearchTerms((prev) => ({
                       ...prev,
                       [slotIndex]: slot.nome || '',
@@ -394,6 +496,8 @@ export function CourseSelector({
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
                       setActiveSlotDropdown(null);
                     } else if (e.key === 'Tab') {
                       setActiveSlotDropdown(null);
@@ -428,42 +532,6 @@ export function CourseSelector({
                       : 'bg-transparent border-transparent text-slate-400 placeholder-slate-600 focus:border-slate-600 focus:bg-[#222222]'
                   }`}
                 />
-
-                {/* Dropdown de Autocomplete com Cursos do Catálogo */}
-                {isDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-[#1e1e1e] border border-slate-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto animate-in fade-in zoom-in-95 duration-100 divide-y divide-slate-800">
-                    {filteredOptions.length > 0 ? (
-                      filteredOptions.map((c) => {
-                        const isAlreadySelected = selectedCourseIds.has(c.id);
-
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            tabIndex={-1}
-                            onClick={() => handleSelectCourseForSlot(slotIndex, c)}
-                            className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between transition-colors ${
-                              isAlreadySelected
-                                ? 'bg-blue-950/30 text-[#38bdf8] hover:bg-blue-900/40'
-                                : 'text-slate-200 hover:bg-[#2e2e2e]'
-                            }`}
-                          >
-                            <span className="truncate">{c.nome}</span>
-                            {isAlreadySelected && (
-                              <span className="text-[10px] text-blue-400 font-bold ml-2 shrink-0">
-                                já incluso
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <div className="p-3 text-xs text-slate-500 text-center">
-                        Nenhum curso encontrado no catálogo.
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
 
               {/* Botão de Limpar Slot */}
@@ -561,6 +629,70 @@ export function CourseSelector({
         {renderColumn(6, 12, 2)}
         {renderColumn(12, 18, 3)}
       </div>
+
+      {/* Portal Flutuante do Dropdown de Autocomplete (impede recorte superior/inferior no modal) */}
+      {activeSlotDropdown !== null &&
+        dropdownCoords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          (() => {
+            const activeSearch = searchTerms[activeSlotDropdown] ?? '';
+            const portalOptions = catalog.filter((c) => {
+              if (!activeSearch.trim()) return true;
+              return normalizeText(c.nome).includes(normalizeText(activeSearch));
+            });
+
+            return (
+              <div
+                ref={dropdownRef}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'fixed',
+                  left: dropdownCoords.left,
+                  width: dropdownCoords.width,
+                  top: dropdownCoords.top,
+                  bottom: dropdownCoords.bottom,
+                  maxHeight: dropdownCoords.maxHeight,
+                  zIndex: 70,
+                }}
+                className="bg-[#1e1e1e] border border-slate-700 rounded-xl shadow-2xl overflow-y-auto animate-in fade-in zoom-in-95 duration-100 divide-y divide-slate-800"
+              >
+                {portalOptions.length > 0 ? (
+                  portalOptions.map((c) => {
+                    const isAlreadySelected = selectedCourseIds.has(c.id);
+
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        tabIndex={-1}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSelectCourseForSlot(activeSlotDropdown, c)}
+                        className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between transition-colors ${
+                          isAlreadySelected
+                            ? 'bg-blue-950/30 text-[#38bdf8] hover:bg-blue-900/40'
+                            : 'text-slate-200 hover:bg-[#2e2e2e]'
+                        }`}
+                      >
+                        <span className="truncate">{c.nome}</span>
+                        {isAlreadySelected && (
+                          <span className="text-[10px] text-blue-400 font-bold ml-2 shrink-0">
+                            já incluso
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="p-3 text-xs text-slate-500 text-center">
+                    Nenhum curso encontrado no catálogo.
+                  </div>
+                )}
+              </div>
+            );
+          })(),
+          document.body
+        )}
 
       {/* Modal Dedicado de Reordenação de Cursos Escolhidos */}
       {isReorderModalOpen && (

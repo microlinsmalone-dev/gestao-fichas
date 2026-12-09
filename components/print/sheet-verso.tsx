@@ -90,7 +90,7 @@ export function SheetVerso({}: SheetVersoProps) {
             height={cell.height}
             fill="none"
             stroke="#000000"
-            strokeWidth="1.8"
+            strokeWidth="0.8"
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="miter"
             strokeLinecap="square"
@@ -105,7 +105,7 @@ export function SheetVerso({}: SheetVersoProps) {
           height={TOTAL_H}
           fill="none"
           stroke="#000000"
-          strokeWidth="1.8"
+          strokeWidth="0.8"
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="miter"
           strokeLinecap="square"

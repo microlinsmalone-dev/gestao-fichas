@@ -55,13 +55,24 @@ export function StudentTable({
   selectedInstructor = 'all',
   selectedCourseId = 'all',
 }: StudentTableProps) {
-  // Ordenação
-  const [sortField, setSortField] = useState<SortField>('nome');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+  // Ordenação (padrão: matrícula mais recente primeiro)
+  const [sortField, setSortField] = useState<SortField>('matricula');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
   // Paginação
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 25;
+
+  // Ao clicar em "Fichas" no menu lateral mesmo estando na página, restaura Matrícula mais recente primeiro
+  React.useEffect(() => {
+    const handleResetSort = () => {
+      setSortField('matricula');
+      setSortOrder('desc');
+      setCurrentPage(1);
+    };
+    window.addEventListener('microlins:fichas-sort-default', handleResetSort);
+    return () => window.removeEventListener('microlins:fichas-sort-default', handleResetSort);
+  }, []);
 
   // Filtragem dos alunos
   const filteredStudents = useMemo(() => {
@@ -132,6 +143,20 @@ export function StudentTable({
         return sortOrder === 'asc' ? valA - valB : valB - valA;
       }
 
+      if (sortField === 'matricula') {
+        const strA = String(valA).trim();
+        const strB = String(valB).trim();
+        if (!strA && !strB) return 0;
+        if (!strA) return 1;
+        if (!strB) return -1;
+
+        const cmp = strA.localeCompare(strB, 'pt-BR', {
+          numeric: true,
+          sensitivity: 'base',
+        });
+        return sortOrder === 'asc' ? cmp : -cmp;
+      }
+
       const strA = String(valA).toLowerCase();
       const strB = String(valB).toLowerCase();
       return sortOrder === 'asc'
@@ -163,8 +188,9 @@ export function StudentTable({
       setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortOrder('asc');
+      setSortOrder(field === 'matricula' ? 'desc' : 'asc');
     }
+    setCurrentPage(1);
   };
 
   const getSortIcon = (field: SortField) => {

@@ -9,7 +9,7 @@ if (process.platform !== 'win32') {
 // Ensure all child processes, workers, and subprocesses on Windows inherit this patch:
 if (!process.env.NODE_OPTIONS || !process.env.NODE_OPTIONS.includes('patch-readlink.js')) {
   const normalizedPath = __filename.replace(/\\/g, '/');
-  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} -r ${normalizedPath}`.trim();
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} -r "${normalizedPath}"`.trim();
 }
 
 // Node 24 Windows libuv compatibility fix:
